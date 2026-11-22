@@ -1,2 +1,4 @@
 papers/*
 !papers/.gitkeep
+data/ird/
+outputs/
