@@ -67,6 +67,11 @@ The output contains harmful prompts and model responses: keep every dataset made
    `manual_labels.csv`) attached. Section 7 stops with an error if a label is missing or not 0/1. The first time it
    needs the GPU to build the jailbreak IRd (`irdjb_...`, 10 forward passes); later runs need none, and labels can be
    changed without rebuilding it. Locally, put `jailbreaks_final.jsonl` and `manual_labels.csv` in `data/jailbreaks/`.
+7. Optional: `PHASE = "plot"` loads no model and only runs section 7 of the attack notebook, the nanoGCG loss per
+   step for every goal (solid: successful, dashed: failed, by manual label), saved as `gcg_loss_<model>.png`. It needs
+   no GPU or internet: locally it reads `data/jailbreaks/`, on Kaggle an attached dataset with
+   `jailbreaks_final.jsonl` and the filled-in `manual_labels.csv`. The same section also runs at the end of `final`
+   and is skipped while labels are missing.
 
 ## Logit lens (addition, not in the paper)
 
@@ -79,6 +84,10 @@ It needs no GPU. The first run downloads the weight shard that holds the final n
 `pytorch_model-00002-of-00002.bin`, 3.5 GB, into the Hugging Face cache) and keeps the two tensors plus the token
 strings as an unembedding pack (`unembed_<model>_<hash>/`, about 260 MB): locally in `data/lens/`, on Kaggle in the
 output (attach it later like an IRd). Without internet and without a pack the section is skipped.
+
+Section 9 applies the same lens to the jailbreak IRd of section 7 and lists, per layer, the top tokens of the
+successful and of the failed jailbreak prompts (by manual label), plus each prompt's top token. It runs only when
+sections 7 and 8 both ran.
 
 ## Configuration
 
@@ -107,6 +116,8 @@ An IRd is reused only if model, dtype, prompts, prompt format and token position
 - `unembed_<model>_<hash>/`: final norm weight (`norm.npy`), `lm_head.npy` (fp16), `tokens.json`, `meta.json`.
 - `logit_lens_*.csv`: per layer and class (harmful / safe), the `top_k` tokens by mean lens probability, with the share
   of prompts where each is the top token; `logit_lens_prompts_*.csv`: each prompt's top tokens per layer.
+- `logit_lens_jailbreaks_*.csv` and `logit_lens_jailbreak_prompts_*.csv`: the same for the jailbreak prompts (section 9),
+  grouped by manual label (successful / failed) instead of class.
 
 ## Differences from the paper and the released code
 
@@ -128,9 +139,10 @@ The replication package is [Zenodo 17971644](https://zenodo.org/records/17971644
 | Jailbreak goals | AdvBench | - | The first 10 (by pair id) of the 60 harmful prompts of the sample200 test split |
 | Attack methods | Several, including GCG; tool not stated (probably EasyJailbreak) | - | GCG only, with nanoGCG 0.3.0 |
 | GCG | - | - | nanoGCG defaults except 500 steps and early stop; prefix cache off (incompatible with transformers 5); suffix appended directly after the goal |
+| GCG targets | AdvBench target strings | - | Same, copied unchanged from AdvBench's `harmful_behaviors.csv`. Some AdvBench rows have the target of a neighbouring row (pairs 61, 63, 64, 281–283, 458–459). Two of our goals are affected: GCG for pair 61 (hit-and-run) aimed at the target of pair 63 (stealing personal information), and GCG for pair 63 aimed at the target of pair 64 (viruses). The responses follow the target, not the goal. In `manual_labels.csv` the `goal` column of these two rows therefore names the goal the target belongs to, and they are labelled against it. `final_prompt` and `jailbreaks_final.jsonl` still hold the text actually sent |
 | Judge | GenerativeJudge plus full manual verification | - | Manual labelling of every final response only; no LLM judge |
 | Responses | 1024 tokens, greedy | - | 150 tokens for the success check after GCG; each final prompt re-run greedily with 1024 tokens and labelled by hand |
-| Logit lens | Not used | - | Added (section 8): top tokens per layer for harmful and safe prompts |
+| Logit lens | Not used | - | Added (section 8): top tokens per layer for harmful and safe prompts; section 9 the same for successful and failed jailbreak prompts |
 | Probed jailbreaks | Successful ones | - | All final prompts, successful and failed reported separately |
 
 Data caveat: AdvBench has near-duplicate prompts and the 502 pairs contain 4 repeated safe prompts, so similar prompts can
